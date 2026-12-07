@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ตัวชี้วัด: ได้รับยาภายใน 20 นาที</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eaf2ff;--card:#fff;--text:#14213d;--mute:#5b6b8c;--line:#c9d8f7;--pri:#2563eb;--ok:#059669;--okbg:#d1fae5;--bad:#e11d48;--badbg:#ffe4e6;--bar:#fb923c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0b1020;--card:#141b34;--text:#eef2ff;--mute:#a5b0d6;--line:#2f3b78;--pri:#60a5fa;--ok:#34d399;--okbg:#064e3b;--bad:#fb7185;--badbg:#881337;--bar:#fb923c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1020;--card:#141b34;--text:#eef2ff;--mute:#a5b0d6;--line:#2f3b78;--pri:#60a5fa;--ok:#34d399;--okbg:#064e3b;--bad:#fb7185;--badbg:#881337;--bar:#fb923c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans-serif;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px;background:linear-gradient(90deg,#2563eb,#7c3aed,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid #7c3aed;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 6px 18px rgba(37,99,235,.12)}
+.drop{border:2px dashed var(--pri);background:var(--bg);border-radius:12px;padding:28px 12px;text-align:center;cursor:pointer;color:var(--mute)}
+.drop.over{border-color:var(--pri);color:var(--pri)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+select,input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--pri);background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;cursor:pointer;font-weight:600}
+button.ghost{background:transparent;color:var(--pri)}
+.seg{display:flex;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+.seg label{display:flex;gap:6px;align-items:center;color:var(--text);font-size:1rem;margin:0}
+.verdict{border-radius:14px;padding:18px;text-align:center;font-weight:700}
+.verdict.ok{background:linear-gradient(135deg,#10b981,#06b6d4);color:#fff;box-shadow:0 8px 22px rgba(16,185,129,.4)}
+.verdict.bad{background:linear-gradient(135deg,#f43f5e,#f97316);color:#fff;box-shadow:0 8px 22px rgba(244,63,94,.4)}
+.verdict .big{font-size:2.6rem;line-height:1.1}
+.verdict .t{font-size:1.15rem;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
+.stat{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.25rem;color:var(--pri)}
+.stat span{font-size:.8rem;color:var(--mute)}
+.hist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.h{display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;font-size:.9rem}
+.h .tr{background:var(--bg);border-radius:6px;height:18px;overflow:hidden}
+.h .fill{height:100%;background:linear-gradient(90deg,#fb923c,#f43f5e)}
+.h .fill.in{background:linear-gradient(90deg,#10b981,#06b6d4)}
+.note{font-size:.85rem;color:var(--mute)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>ตัวชี้วัด: ผู้รับบริการร้อยละ 80 ได้รับยาภายใน 20 นาที</h1>
+<p class="sub">อัปโหลดไฟล์ Excel ที่มีข้อมูลส่วนต่างเวลา ระบบประมวลผลในเบราว์เซอร์ ข้อมูลไม่ถูกส่งออกไปที่ใด</p>
+
+<div class="card">
+  <div class="drop" id="drop">ลากไฟล์ .xlsx / .xls / .csv มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</div>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv" class="hide">
+  <p class="note" id="fname" style="margin:8px 0 0"></p>
+  <p style="margin:8px 0 0"><button class="ghost" id="sample">ลองด้วยข้อมูลตัวอย่าง</button></p>
+</div>
+
+<div class="card hide" id="cfg">
+  <div class="seg">
+    <label><input type="radio" name="mode" value="diff" checked> มีคอลัมน์ส่วนต่างเวลาอยู่แล้ว</label>
+    <label><input type="radio" name="mode" value="two"> คำนวณจากเวลาสั่งยา และเวลาได้รับยา</label>
+  </div>
+  <div class="row">
+    <div id="sheetBox"><label>ชีต</label><select id="sheet"></select></div>
+    <div id="mDiff"><label>คอลัมน์ส่วนต่างเวลา</label><select id="cDiff"></select></div>
+    <div id="mDiff2"><label>หน่วยของค่า</label>
+      <select id="unit">
+        <option value="auto">อัตโนมัติ</option>
+        <option value="min">นาที</option>
+        <option value="sec">วินาที</option>
+        <option value="hr">ชั่วโมง</option>
+        <option value="excel">เวลาแบบ Excel (hh:mm:ss)</option>
+      </select></div>
+    <div class="hide" id="mTwo1"><label>คอลัมน์เวลาเริ่มต้น (สั่งยา/ลงทะเบียน)</label><select id="cA"></select></div>
+    <div class="hide" id="mTwo2"><label>คอลัมน์เวลาได้รับยา</label><select id="cB"></select></div>
+    <div><label>เกณฑ์เวลา (นาที)</label><input type="number" id="thr" value="20" min="0" step="any"></div>
+    <div><label>เป้าหมาย (ร้อยละ)</label><input type="number" id="tgt" value="80" min="0" max="100" step="any"></div>
+  </div>
+  <p class="note" style="margin-bottom:0">แถวแรกของชีตต้องเป็นหัวตาราง นับว่าผ่านเมื่อเวลา ≤ เกณฑ์ ข้ามแถวที่ว่างหรือค่าติดลบ</p>
+</div>
+
+<div id="out" class="hide">
+  <div class="verdict" id="verdict"></div>
+  <div class="card" style="margin-top:14px">
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="card">
+    <b>การกระจายของเวลาที่ได้รับยา</b>
+    <div class="hist" id="hist"></div>
+    <p class="note" id="skipped" style="margin-bottom:0"></p>
+  </div>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let wb=null, rows=[];
+
+function load(buf,name){
+  try{
+    wb=XLSX.read(buf,{type:'array'});
+  }catch(e){alert('อ่านไฟล์ไม่ได้: '+e.message);return}
+  $('fname').textContent='ไฟล์: '+name;
+  $('sheet').innerHTML=wb.SheetNames.map((s,i)=>`<option value="${i}">${s}</option>`).join('');
+  $('sheetBox').classList.toggle('hide',wb.SheetNames.length<2);
+  $('cfg').classList.remove('hide');
+  pickSheet();
+}
+function pickSheet(){
+  const ws=wb.Sheets[wb.SheetNames[$('sheet').value]];
+  rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const head=(rows[0]||[]).map((h,i)=>({i,name:h==null||h===''?'คอลัมน์ '+(i+1):String(h)}));
+  const opts=head.map(h=>`<option value="${h.i}">${h.name}</option>`).join('');
+  ['cDiff','cA','cB'].forEach(id=>$(id).innerHTML=opts);
+  const guess=head.find(h=>/ส่วนต่าง|ต่าง|diff|นาที|minute|duration|ระยะ/i.test(h.name));
+  if(guess)$('cDiff').value=guess.i;
+  const a=head.find(h=>/สั่ง|order|เริ่ม|start|ลงทะเบียน/i.test(h.name));
+  const b=head.find(h=>/ได้รับ|รับยา|receive|จ่าย|end|สิ้นสุด/i.test(h.name));
+  if(a)$('cA').value=a.i; if(b)$('cB').value=b.i; else if(head.length>1)$('cB').value=head[1].i;
+  calc();
+}
+function parseTextTime(s){
+  s=String(s).trim().replace(',','.');
+  if(s.includes(':')){
+    const p=s.split(':').map(Number);
+    if(p.some(isNaN))return null;
+    if(p.length===3)return p[0]*60+p[1]+p[2]/60;
+    if(p.length===2)return p[0]*60+p[1];
+  }
+  const n=Number(s);return isNaN(n)?null:{raw:n};
+}
+function toMin(v,unit,auto){
+  if(v==null||v==='')return null;
+  if(typeof v==='string'){
+    const r=parseTextTime(v);
+    if(r==null)return null;
+    if(typeof r==='number')return r;
+    v=r.raw;
+  }
+  if(typeof v!=='number'||isNaN(v))return null;
+  const u=unit==='auto'?auto:unit;
+  if(u==='sec')return v/60;
+  if(u==='hr')return v*60;
+  if(u==='excel')return v*1440;
+  return v;
+}
+function toSerial(v){
+  if(typeof v==='number')return v;
+  if(v==null||v==='')return null;
+  const t=Date.parse(v);
+  if(!isNaN(t))return t/86400000;
+  const r=parseTextTime(v);
+  return typeof r==='number'?r/1440:null;
+}
+function calc(){
+  if(!rows.length)return;
+  const mode=document.querySelector('input[name=mode]:checked').value;
+  const data=rows.slice(1).filter(r=>r&&r.some(c=>c!=null&&c!==''));
+  let vals=[],skip=0;
+  if(mode==='diff'){
+    const c=+$('cDiff').value, nums=data.map(r=>r[c]).filter(v=>typeof v==='number');
+    const auto=nums.length&&Math.max(...nums)<1?'excel':'min';
+    data.forEach(r=>{const m=toMin(r[c],$('unit').value,auto);(m==null||m<0)?skip++:vals.push(m)});
+  }else{
+    const a=+$('cA').value,b=+$('cB').value;
+    data.forEach(r=>{
+      const x=toSerial(r[a]),y=toSerial(r[b]);
+      if(x==null||y==null){skip++;return}
+      let m=(y-x)*1440;
+      if(m<0&&Math.abs(m)>=1430)m+=1440; // ข้ามเที่ยงคืน กรณีมีแต่เวลา
+      m<0?skip++:vals.push(m);
+    });
+  }
+  show(vals,skip,data.length);
+}
+function pct(sorted,p){
+  if(!sorted.length)return 0;
+  const k=(sorted.length-1)*p,f=Math.floor(k),c=Math.ceil(k);
+  return sorted[f]+(sorted[c]-sorted[f])*(k-f);
+}
+const f1=n=>n.toLocaleString('th-TH',{maximumFractionDigits:1,minimumFractionDigits:1});
+function show(vals,skip,total){
+  const thr=+$('thr').value,tgt=+$('tgt').value;
+  if(!vals.length){$('out').classList.add('hide');alert('ไม่พบข้อมูลเวลาที่ใช้ได้ ตรวจสอบคอลัมน์และหน่วยอีกครั้ง');return}
+  const n=vals.length,ok=vals.filter(v=>v<=thr+1e-9).length,p=ok/n*100,pass=p>=tgt;
+  const s=[...vals].sort((a,b)=>a-b);
+  const v=$('verdict');
+  v.className='verdict '+(pass?'ok':'bad');
+  v.innerHTML=`<div class="t">${pass?'✅ ผ่านตัวชี้วัด':'❌ ไม่ผ่านตัวชี้วัด'}</div>
+    <div class="big">${f1(p)}%</div>
+    <div class="t">ได้รับยาภายใน ${thr} นาที (${ok.toLocaleString('th-TH')} จาก ${n.toLocaleString('th-TH')} ราย) · เป้าหมาย ≥ ${tgt}%</div>
+    ${pass?'':`<div class="note" style="color:inherit;margin-top:6px">ต่ำกว่าเป้าหมาย ${f1(tgt-p)} จุดร้อยละ (ต้องมีอีกอย่างน้อย ${Math.max(0,Math.ceil(tgt/100*n-ok)).toLocaleString('th-TH')} ราย ที่ได้รับยาทันเวลา)</div>`}`;
+  const mean=vals.reduce((a,b)=>a+b,0)/n;
+  $('stats').innerHTML=[['จำนวนที่ใช้คำนวณ',n.toLocaleString('th-TH')],['ทันเวลา',ok.toLocaleString('th-TH')],['เกินเวลา',(n-ok).toLocaleString('th-TH')],
+    ['เฉลี่ย (นาที)',f1(mean)],['มัธยฐาน (นาที)',f1(pct(s,.5))],['P90 (นาที)',f1(pct(s,.9))],['สูงสุด (นาที)',f1(s[n-1])]]
+    .map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+  const edges=[0,5,10,15,20,30,60,Infinity];
+  const bins=edges.slice(0,-1).map((lo,i)=>({lo,hi:edges[i+1],c:0}));
+  vals.forEach(x=>{const b=bins.find(b=>x>b.lo-1e-9&&(x<=b.hi||b.hi===Infinity));if(b)b.c++});
+  // ให้ช่วง (15,20] นับตรงกับเกณฑ์ 20 โดยค่า 0 อยู่ช่วงแรก
+  const mx=Math.max(...bins.map(b=>b.c),1);
+  $('hist').innerHTML=bins.map(b=>{
+    const lab=b.hi===Infinity?`> ${b.lo} นาที`:`${b.lo}–${b.hi} นาที`;
+    return `<div class="h"><span>${lab}</span><div class="tr"><div class="fill ${b.hi<=thr?'in':''}" style="width:${b.c/mx*100}%"></div></div><span>${b.c.toLocaleString('th-TH')} (${f1(b.c/n*100)}%)</span></div>`}).join('');
+  $('skipped').textContent=skip?`ข้ามไป ${skip.toLocaleString('th-TH')} แถวจากทั้งหมด ${total.toLocaleString('th-TH')} แถว (ค่าว่าง อ่านไม่ได้ หรือติดลบ)`:`ใช้ข้อมูลครบทั้ง ${total.toLocaleString('th-TH')} แถว`;
+  $('out').classList.remove('hide');
+}
+
+const drop=$('drop'),fi=$('file');
+drop.onclick=()=>fi.click();
+fi.onchange=()=>fi.files[0]&&readFile(fi.files[0]);
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];f&&readFile(f)});
+function readFile(f){const r=new FileReader();r.onload=e=>load(new Uint8Array(e.target.result),f.name);r.readAsArrayBuffer(f)}
+
+$('sheet').onchange=pickSheet;
+['cDiff','cA','cB','unit','thr','tgt'].forEach(id=>$(id).addEventListener('input',calc));
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{
+  const two=r.value==='two'&&r.checked;
+  if(r.checked){['mDiff','mDiff2'].forEach(i=>$(i).classList.toggle('hide',two));['mTwo1','mTwo2'].forEach(i=>$(i).classList.toggle('hide',!two));calc()}
+});
+$('sample').onclick=()=>{
+  const aoa=[['ลำดับ','HN','ส่วนต่างเวลา (นาที)']];
+  for(let i=1;i<=120;i++){const r=Math.random();aoa.push([i,'HN'+(1000+i),Math.round(r<.82?3+Math.random()*17:21+Math.random()*40)])}
+  const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(aoa),'Sheet1');
+  load(XLSX.write(w,{type:'array',bookType:'xlsx'}),'ข้อมูลตัวอย่าง.xlsx');
+};
+</script>
+</body>
+</html>
