@@ -76,6 +76,7 @@ button.ghost{background:transparent;color:var(--pri)}
     <div class="hide" id="mTwo2"><label>คอลัมน์เวลาได้รับยา</label><select id="cB"></select></div>
     <div><label>เกณฑ์เวลา (นาที)</label><input type="number" id="thr" value="20" min="0" step="any"></div>
     <div><label>เป้าหมาย (ร้อยละ)</label><input type="number" id="tgt" value="80" min="0" max="100" step="any"></div>
+    <div><label>คอลัมน์วันที่ (ถ้ามี)</label><select id="cDate"></select></div>
   </div>
   <p class="note" style="margin-bottom:0">แถวแรกของชีตต้องเป็นหัวตาราง นับว่าผ่านเมื่อเวลา ≤ เกณฑ์ ข้ามแถวที่ว่างหรือค่าติดลบ</p>
 </div>
@@ -124,6 +125,9 @@ function pickSheet(){
   const head=(rows[0]||[]).map((h,i)=>({i,name:h==null||h===''?'คอลัมน์ '+(i+1):String(h)}));
   const opts=head.map(h=>`<option value="${h.i}">${h.name}</option>`).join('');
   ['cDiff','cA','cB'].forEach(id=>$(id).innerHTML=opts);
+  $('cDate').innerHTML='<option value="-1">ไม่ระบุ</option>'+opts;
+  const dg=head.find(h=>/วันที่|วัน|date|day/i.test(h.name));
+  $('cDate').value=dg?dg.i:-1;
   const guess=head.find(h=>/ส่วนต่าง|ต่าง|diff|นาที|minute|duration|ระยะ/i.test(h.name));
   if(guess)$('cDiff').value=guess.i;
   const a=head.find(h=>/สั่ง|order|เริ่ม|start|ลงทะเบียน/i.test(h.name));
@@ -164,6 +168,23 @@ function toSerial(v){
   const r=parseTextTime(v);
   return typeof r==='number'?r/1440:null;
 }
+function toDate(v){
+  if(v==null||v==='')return null;
+  if(typeof v==='number')return v>=1?Math.floor(v):null;
+  const s=String(v).trim();
+  let m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+  if(m){let y=+m[3];if(y>2400)y-=543;return Date.UTC(y,m[2]-1,m[1])/86400000+25569}
+  m=s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if(m){let y=+m[1];if(y>2400)y-=543;return Date.UTC(y,m[2]-1,m[3])/86400000+25569}
+  return null;
+}
+function dateRange(data){
+  const c=+$('cDate').value;if(c<0)return null;
+  const d=data.map(r=>toDate(r[c])).filter(x=>x!=null);
+  return d.length?{a:Math.min(...d),b:Math.max(...d)}:null;
+}
+const fd=x=>new Date((x-25569)*86400000).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const dtxt=dr=>dr.a===dr.b?'วันที่ '+fd(dr.a):'วันที่ '+fd(dr.a)+' ถึง '+fd(dr.b);
 function calc(){
   if(!rows.length)return;
   const mode=document.querySelector('input[name=mode]:checked').value;
@@ -183,7 +204,7 @@ function calc(){
       m<0?skip++:vals.push(m);
     });
   }
-  show(vals,skip,data.length);
+  show(vals,skip,data.length,dateRange(data));
 }
 function pct(sorted,p){
   if(!sorted.length)return 0;
@@ -191,7 +212,7 @@ function pct(sorted,p){
   return sorted[f]+(sorted[c]-sorted[f])*(k-f);
 }
 const f1=n=>n.toLocaleString('th-TH',{maximumFractionDigits:1,minimumFractionDigits:1});
-function show(vals,skip,total){
+function show(vals,skip,total,dr){
   const thr=+$('thr').value,tgt=+$('tgt').value;
   if(!vals.length){$('out').classList.add('hide');alert('ไม่พบข้อมูลเวลาที่ใช้ได้ ตรวจสอบคอลัมน์และหน่วยอีกครั้ง');return}
   const n=vals.length,ok=vals.filter(v=>v<=thr+1e-9).length,p=ok/n*100,pass=p>=tgt;
@@ -200,11 +221,12 @@ function show(vals,skip,total){
   v.className='verdict '+(pass?'ok':'bad');
   v.innerHTML=`<div class="t">${pass?'✅ ผ่านตัวชี้วัด':'❌ ไม่ผ่านตัวชี้วัด'}</div>
     <div class="big">${f1(p)}%</div>
+    ${dr?`<div class="t" style="font-size:1rem">📅 ข้อมูล${dtxt(dr)}</div>`:''}
     <div class="t">ได้รับยาภายใน ${thr} นาที (${ok.toLocaleString('th-TH')} จาก ${n.toLocaleString('th-TH')} ราย) · เป้าหมาย ≥ ${tgt}%</div>
     ${pass?'':`<div class="note" style="color:inherit;margin-top:6px">ต่ำกว่าเป้าหมาย ${f1(tgt-p)} จุดร้อยละ (ต้องมีอีกอย่างน้อย ${Math.max(0,Math.ceil(tgt/100*n-ok)).toLocaleString('th-TH')} ราย ที่ได้รับยาทันเวลา)</div>`}`;
   const mean=vals.reduce((a,b)=>a+b,0)/n;
   const r2=x=>+x.toFixed(2);
-  last={time:new Date().toISOString(),file:$('fname').textContent.replace('ไฟล์: ',''),n,ok,pct:r2(p),thr,tgt,result:pass?'ผ่าน':'ไม่ผ่าน',mean:r2(mean),median:r2(pct(s,.5)),p90:r2(pct(s,.9)),max:r2(s[n-1])};
+  last={time:new Date().toISOString(),file:$('fname').textContent.replace('ไฟล์: ',''),n,ok,pct:r2(p),thr,tgt,result:pass?'ผ่าน':'ไม่ผ่าน',mean:r2(mean),median:r2(pct(s,.5)),p90:r2(pct(s,.9)),max:r2(s[n-1]),period:dr?dtxt(dr):''};
   $('stats').innerHTML=[['จำนวนที่ใช้คำนวณ',n.toLocaleString('th-TH')],['ทันเวลา',ok.toLocaleString('th-TH')],['เกินเวลา',(n-ok).toLocaleString('th-TH')],
     ['เฉลี่ย (นาที)',f1(mean)],['มัธยฐาน (นาที)',f1(pct(s,.5))],['P90 (นาที)',f1(pct(s,.9))],['สูงสุด (นาที)',f1(s[n-1])]]
     .map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
@@ -250,7 +272,7 @@ drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];f&&readFile(f
 function readFile(f){const r=new FileReader();r.onload=e=>load(new Uint8Array(e.target.result),f.name);r.readAsArrayBuffer(f)}
 
 $('sheet').onchange=pickSheet;
-['cDiff','cA','cB','unit','thr','tgt'].forEach(id=>$(id).addEventListener('input',calc));
+['cDiff','cA','cB','cDate','unit','thr','tgt'].forEach(id=>$(id).addEventListener('input',calc));
 document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{
   const two=r.value==='two'&&r.checked;
   if(r.checked){['mDiff','mDiff2'].forEach(i=>$(i).classList.toggle('hide',two));['mTwo1','mTwo2'].forEach(i=>$(i).classList.toggle('hide',!two));calc()}
