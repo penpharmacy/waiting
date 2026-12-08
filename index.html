@@ -21,7 +21,7 @@ h1{font-size:1.5rem;margin:0 0 4px;background:linear-gradient(90deg,#2563eb,#7c3
 .drop.over{border-color:var(--pri);color:var(--pri)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
-select,input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+select,input[type=number],input[type=text]{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--pri);background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;cursor:pointer;font-weight:600}
 button.ghost{background:transparent;color:var(--pri)}
 .seg{display:flex;gap:14px;margin-bottom:12px;flex-wrap:wrap}
@@ -90,13 +90,23 @@ button.ghost{background:transparent;color:var(--pri)}
     <div class="hist" id="hist"></div>
     <p class="note" id="skipped" style="margin-bottom:0"></p>
   </div>
+  <div class="card">
+    <b>ส่งผลไปเก็บใน Google Sheets</b>
+    <div class="row" style="margin-top:8px">
+      <div><label>URL ของ Google Apps Script (Web App)</label><input type="text" id="gsUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div><label>ชื่อรอบ/หน่วยงาน (ไม่บังคับ)</label><input type="text" id="gsTag" placeholder="เช่น ธ.ค. 2569 ห้องยา OPD"></div>
+    </div>
+    <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button id="gsSend">ส่งไป Google Sheets</button><button class="ghost" id="gsCopy">คัดลอกผล (วางใน Sheets)</button></p>
+    <p class="note" style="margin:8px 0 0"><a href="https://docs.google.com/spreadsheets/d/1PZUyyxFhqcRNbUw2D5-FMxGnaYkLA7rOXkmhxhWlCyc/edit" target="_blank" rel="noopener">เปิด Google Sheet ปลายทาง</a></p>
+    <p class="note" id="gsMsg" style="margin-bottom:0"></p>
+  </div>
 </div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let wb=null, rows=[];
+let wb=null, rows=[], last=null;
 
 function load(buf,name){
   try{
@@ -193,6 +203,8 @@ function show(vals,skip,total){
     <div class="t">ได้รับยาภายใน ${thr} นาที (${ok.toLocaleString('th-TH')} จาก ${n.toLocaleString('th-TH')} ราย) · เป้าหมาย ≥ ${tgt}%</div>
     ${pass?'':`<div class="note" style="color:inherit;margin-top:6px">ต่ำกว่าเป้าหมาย ${f1(tgt-p)} จุดร้อยละ (ต้องมีอีกอย่างน้อย ${Math.max(0,Math.ceil(tgt/100*n-ok)).toLocaleString('th-TH')} ราย ที่ได้รับยาทันเวลา)</div>`}`;
   const mean=vals.reduce((a,b)=>a+b,0)/n;
+  const r2=x=>+x.toFixed(2);
+  last={time:new Date().toISOString(),file:$('fname').textContent.replace('ไฟล์: ',''),n,ok,pct:r2(p),thr,tgt,result:pass?'ผ่าน':'ไม่ผ่าน',mean:r2(mean),median:r2(pct(s,.5)),p90:r2(pct(s,.9)),max:r2(s[n-1])};
   $('stats').innerHTML=[['จำนวนที่ใช้คำนวณ',n.toLocaleString('th-TH')],['ทันเวลา',ok.toLocaleString('th-TH')],['เกินเวลา',(n-ok).toLocaleString('th-TH')],
     ['เฉลี่ย (นาที)',f1(mean)],['มัธยฐาน (นาที)',f1(pct(s,.5))],['P90 (นาที)',f1(pct(s,.9))],['สูงสุด (นาที)',f1(s[n-1])]]
     .map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
@@ -207,6 +219,27 @@ function show(vals,skip,total){
   $('skipped').textContent=skip?`ข้ามไป ${skip.toLocaleString('th-TH')} แถวจากทั้งหมด ${total.toLocaleString('th-TH')} แถว (ค่าว่าง อ่านไม่ได้ หรือติดลบ)`:`ใช้ข้อมูลครบทั้ง ${total.toLocaleString('th-TH')} แถว`;
   $('out').classList.remove('hide');
 }
+
+const GS_DEFAULT='https://script.google.com/macros/s/AKfycbyS0-g5aHzF_mqNqoYMUNF-mGZ24edMJFlkUvh5ciGe0wGHT26aX5HPsirBKzXH-gY_6w/exec';
+$('gsUrl').value=GS_DEFAULT;
+try{$('gsUrl').value=localStorage.getItem('gsUrl')||GS_DEFAULT}catch(e){}
+$('gsUrl').addEventListener('input',()=>{try{localStorage.setItem('gsUrl',$('gsUrl').value)}catch(e){}});
+const rec=()=>last&&Object.assign({},last,{tag:$('gsTag').value});
+$('gsSend').onclick=async()=>{
+  const u=$('gsUrl').value.trim(),m=$('gsMsg');
+  if(!/^https:\/\/script\.google\.com\//.test(u)){m.textContent='กรุณาใส่ URL ของ Apps Script ที่ขึ้นต้นด้วย https://script.google.com/';return}
+  try{
+    await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rec())});
+    m.textContent='ส่งคำขอแล้ว กรุณาตรวจสอบแถวใหม่ใน Google Sheets (ถ้าไม่ขึ้น ให้เช็ก URL และสิทธิ์ Anyone ของ Web App)';
+  }catch(e){m.textContent='ส่งไม่สำเร็จ: ให้เปิดแอปจาก GitHub Pages หรือไฟล์ในเครื่อง (หน้าที่โฮสต์บน claude.ai บล็อกการส่งข้อมูลออกนอกเว็บ) หรือใช้ปุ่มคัดลอกผลแทน';}
+};
+$('gsCopy').onclick=async()=>{
+  const r=rec(),m=$('gsMsg');
+  const c=['time','tag','file','n','ok','pct','thr','tgt','result','mean','median','p90','max'];
+  const t=c.map(k=>r[k]==null?'':r[k]).join('\t');
+  try{await navigator.clipboard.writeText(t);m.textContent='คัดลอกแล้ว นำไปวางในแถวใหม่ของ Google Sheets ได้เลย'}
+  catch(e){m.textContent='คัดลอกอัตโนมัติไม่ได้ในหน้านี้ กรุณาเปิดจาก GitHub Pages หรือไฟล์ในเครื่อง'}
+};
 
 const drop=$('drop'),fi=$('file');
 drop.onclick=()=>fi.click();
